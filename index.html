@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EchoStep — Feel the way.</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<style>
+  :root {
+    --ink: oklch(0.14 0.012 240);
+    --ink-2: oklch(0.18 0.014 240);
+    --ink-3: oklch(0.22 0.014 240);
+    --line: oklch(0.30 0.018 230);
+    --fg: oklch(0.96 0.008 230);
+    --fg-dim: oklch(0.72 0.012 230);
+    --fg-mute: oklch(0.52 0.014 230);
+    --cyan: oklch(0.84 0.16 215);
+    --cyan-bright: oklch(0.90 0.18 210);
+    --cyan-dim: oklch(0.58 0.13 220);
+  }
+  html, body { background: var(--ink); color: var(--fg); }
+  body { font-family: 'Space Grotesk', system-ui, sans-serif; font-feature-settings: 'ss01','cv11'; }
+  .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+  .grid-bg {
+    background-image:
+      linear-gradient(to right, oklch(0.24 0.014 230 / 0.5) 1px, transparent 1px),
+      linear-gradient(to bottom, oklch(0.24 0.014 230 / 0.5) 1px, transparent 1px);
+    background-size: 64px 64px;
+  }
+  .dot-bg {
+    background-image: radial-gradient(oklch(0.32 0.016 230) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+  .glow-cyan { box-shadow: 0 0 0 1px oklch(0.84 0.16 215 / 0.25), 0 8px 40px -8px oklch(0.84 0.16 215 / 0.4); }
+  .text-cyan { color: var(--cyan); }
+  .bg-cyan { background: var(--cyan); }
+  .bord { border-color: var(--line); }
+  .hairline { border-color: oklch(0.30 0.018 230 / 0.7); }
+
+  @keyframes pulse-soft { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.55; transform: scale(0.92); } }
+  @keyframes pulse-buzz { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+  @keyframes drift { 0% { transform: translateY(0); } 50% { transform: translateY(-6px); } 100% { transform: translateY(0); } }
+  @keyframes scan { 0% { transform: translateX(-100%); } 100% { transform: translateX(200%); } }
+
+  .anim-pulse-1 { animation: pulse-soft 1.4s ease-in-out infinite; }
+  .anim-pulse-2 { animation: pulse-soft 1.4s ease-in-out infinite; animation-delay: 0.2s; }
+  .anim-buzz { animation: pulse-buzz 0.6s ease-in-out infinite; }
+  .anim-drift { animation: drift 6s ease-in-out infinite; }
+
+  .scanline::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent, oklch(0.84 0.16 215 / 0.15), transparent);
+    animation: scan 3s linear infinite;
+    pointer-events: none;
+  }
+
+  .focus-ring:focus { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+  /* shoe placeholder stripes */
+  .placeholder-stripes {
+    background-image: repeating-linear-gradient(
+      135deg,
+      oklch(0.22 0.014 230) 0 14px,
+      oklch(0.18 0.014 240) 14px 28px
+    );
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useRef } = React;
+
+/* ============================== ICONS ============================== */
+const Icon = {
+  Arrow: (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M5 12h14M13 6l6 6-6 6"/></svg>,
+  Left: (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M19 12H5M11 6l-6 6 6 6"/></svg>,
+  Right: (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M5 12h14M13 6l6 6-6 6"/></svg>,
+  Up: (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M12 19V5M6 11l6-6 6 6"/></svg>,
+  Flag: (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M4 21V4M4 4h12l-2 4 2 4H4"/></svg>,
+  Back: (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/></svg>,
+  Chip: (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" {...p}><rect x="6" y="6" width="12" height="12" rx="1"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>,
+  Wave: (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" {...p}><path d="M2 12c2-4 4-4 6 0s4 4 6 0 4-4 6 0"/></svg>,
+  Phone: (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" {...p}><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>,
+  Eye: (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/></svg>,
+  Run: (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" {...p}><circle cx="15" cy="4.5" r="2"/><path d="M8 21l3-6 3 3v5M11 15l-4-3 3-5 4 2 3 1M5 11l3 1"/></svg>,
+  Kids: (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" {...p}><circle cx="12" cy="6" r="3"/><path d="M6 22v-3a6 6 0 0 1 12 0v3M9 13l1 2M15 13l-1 2"/></svg>,
+  Check: (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M4 12l5 5L20 6"/></svg>,
+  Dot: (p) => <svg viewBox="0 0 8 8" {...p}><circle cx="4" cy="4" r="3" fill="currentColor"/></svg>,
+};
+
+/* ============================== TOP BAR ============================== */
+function TopBar() {
+  return (
+    <header className="sticky top-0 z-40 backdrop-blur-md bg-[oklch(0.14_0.012_240/0.7)] border-b hairline">
+      <div className="max-w-[1200px] mx-auto px-6 h-16 flex items-center justify-between">
+        <a href="#top" className="flex items-center gap-2.5">
+          <span className="relative inline-flex w-7 h-7 items-center justify-center rounded-md border bord">
+            <span className="absolute inset-1 rounded-sm bg-cyan opacity-90"></span>
+            <span className="absolute inset-2 rounded-[2px] bg-[var(--ink)]"></span>
+          </span>
+          <span className="text-[17px] tracking-tight font-medium">echostep</span>
+          <span className="mono text-[10px] text-[var(--fg-mute)] uppercase tracking-[0.18em] hidden sm:inline ml-1">/ dev preview</span>
+        </a>
+        <nav className="hidden md:flex items-center gap-7 text-sm text-[var(--fg-dim)]">
+          <a href="#how" className="hover:text-white transition">How it works</a>
+          <a href="#signals" className="hover:text-white transition">Signals</a>
+          <a href="#users" className="hover:text-white transition">Who it's for</a>
+          <a href="#team" className="hover:text-white transition">Team</a>
+        </nav>
+        <a href="#join" className="inline-flex items-center gap-2 text-sm border bord rounded-full pl-4 pr-3 py-1.5 hover:border-[var(--cyan)] hover:text-[var(--cyan)] transition">
+          Join waitlist <Icon.Arrow className="w-3.5 h-3.5" />
+        </a>
+      </div>
+    </header>
+  );
+}
+
+/* ============================== STATUS BADGES ============================== */
+function StatusBadges() {
+  const items = [
+    { dot: 'cyan', label: 'iOS + Android app', state: 'shipping' },
+    { dot: 'amber', label: 'Firmware', state: 'in testing' },
+    { dot: 'cyan', label: 'PCB rev. 2', state: 'fabricated' },
+    { dot: 'mute', label: 'Public beta', state: 'Q4 2026' },
+  ];
+  const dotColor = (d) => d === 'cyan' ? 'var(--cyan)' : d === 'amber' ? 'oklch(0.82 0.14 75)' : 'var(--fg-mute)';
+  return (
+    <div className="flex flex-wrap gap-2">
+      {items.map((it, i) => (
+        <div key={i} className="inline-flex items-center gap-2 text-[12px] mono uppercase tracking-[0.14em] border hairline rounded-full pl-2.5 pr-3 py-1.5 bg-[oklch(0.16_0.012_240/0.6)]">
+          <span className="relative inline-flex w-1.5 h-1.5">
+            <span className="absolute inset-0 rounded-full" style={{ background: dotColor(it.dot) }}></span>
+            {it.dot === 'cyan' && <span className="absolute inset-0 rounded-full anim-buzz" style={{ background: dotColor(it.dot) }}></span>}
+          </span>
+          <span className="text-[var(--fg-dim)]">{it.label}</span>
+          <span className="text-[var(--fg-mute)]">·</span>
+          <span className="text-white">{it.state}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ============================== SHOE PLACEHOLDER ============================== */
+function ShoePlaceholder() {
+  return (
+    <div className="relative aspect-[5/4] w-full rounded-2xl border bord overflow-hidden bg-[var(--ink-2)]">
+      <div className="absolute inset-0 grid-bg opacity-25"></div>
+      {/* corner brackets */}
+      {[
+        'top-3 left-3 border-t border-l',
+        'top-3 right-3 border-t border-r',
+        'bottom-3 left-3 border-b border-l',
+        'bottom-3 right-3 border-b border-r',
+      ].map((c,i)=>(
+        <span key={i} className={`absolute w-5 h-5 ${c}`} style={{ borderColor: 'var(--cyan)' }}></span>
+      ))}
+      {/* shoe photo */}
+      <div className="absolute inset-0 flex items-center justify-center">
+        <img src="assets/shoe-hero.png" alt="EchoStep prototype shoe" className="w-full h-full object-cover anim-drift" />
+      </div>
+      {/* annotation badges */}
+      <div className="absolute top-5 left-5 mono text-[10px] uppercase tracking-[0.18em] text-[var(--fg-mute)] z-10">
+        <span className="text-[var(--cyan)]">●</span> unit_001 / live
+      </div>
+      <div className="absolute top-5 right-5 mono text-[10px] uppercase tracking-[0.18em] text-[var(--fg-mute)] z-10">
+        rev_02 · esp32-c3
+      </div>
+      <div className="absolute bottom-5 left-5 mono text-[10px] uppercase tracking-[0.18em] text-[var(--fg-mute)] z-10">
+        4 motors · BLE · 8h battery
+      </div>
+      <div className="absolute bottom-5 right-5 mono text-[10px] uppercase tracking-[0.18em] text-[var(--cyan)] z-10 flex items-center gap-1.5">
+        <span className="w-1.5 h-1.5 rounded-full bg-[var(--cyan)] anim-buzz" style={{ boxShadow: '0 0 8px var(--cyan)' }}></span>
+        paired
+      </div>
+    </div>
+  );
+}
+
+/* ============================== HERO ============================== */
+function Hero() {
+  return (
+    <section id="top" className="relative overflow-hidden border-b hairline">
+      <div className="absolute inset-0 grid-bg opacity-30 pointer-events-none"></div>
+      <div className="absolute -top-40 -right-40 w-[520px] h-[520px] rounded-full pointer-events-none"
+           style={{ background: 'radial-gradient(circle, oklch(0.84 0.16 215 / 0.18), transparent 60%)' }}></div>
+      <div className="max-w-[1200px] mx-auto px-6 pt-20 pb-24 relative">
+        <div className="grid lg:grid-cols-[1.1fr_1fr] gap-12 items-center">
+          <div>
+            <div className="inline-flex items-center gap-2 mono text-[11px] uppercase tracking-[0.22em] text-[var(--cyan)] border hairline rounded-full pl-2 pr-3 py-1 mb-7">
+              <Icon.Dot className="w-1.5 h-1.5" />
+              <span>EchoStep v0.2 — Founders' Build</span>
+            </div>
+            <h1 className="text-[clamp(44px,6vw,76px)] leading-[0.95] tracking-[-0.02em] font-light">
+              Feel the way.
+              <br />
+              <span className="text-[var(--fg-mute)]">Keep your eyes up.</span>
+            </h1>
+            <p className="mt-6 text-[17px] leading-relaxed text-[var(--fg-dim)] max-w-[540px]">
+              EchoStep is a pair of shoes that quietly vibrate to give you turn-by-turn directions. No screen. No earbuds. Just a tap on your toe — left, right, straight ahead.
+            </p>
+            <div className="mt-9 flex flex-wrap items-center gap-3">
+              <a href="#join" className="group inline-flex items-center gap-2.5 bg-[var(--cyan)] text-[var(--ink)] rounded-full px-5 py-3 text-[15px] font-medium hover:bg-[var(--cyan-bright)] transition">
+                Get on the waitlist
+                <Icon.Arrow className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+              </a>
+              <a href="#how" className="inline-flex items-center gap-2 text-[15px] text-[var(--fg-dim)] hover:text-white border bord rounded-full px-5 py-3 transition">
+                See how it works
+              </a>
+            </div>
+            <div className="mt-10">
+              <StatusBadges />
+            </div>
+          </div>
+          <div className="relative">
+            <ShoePlaceholder />
+            <div className="mt-3 flex items-center justify-between mono text-[11px] uppercase tracking-[0.18em] text-[var(--fg-mute)]">
+              <span>// prototype unit · est. BOM $45–$60</span>
+              <span className="text-[var(--cyan)]">live</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ============================== HOW IT WORKS ============================== */
+function HowItWorks() {
+  const steps = [
+    { n: '01', title: 'Pair the shoes', body: 'Slip them on and open the EchoStep app. Bluetooth handshake takes about three seconds — one quick buzz confirms.', tag: 'BLE / handshake' },
+    { n: '02', title: 'Set a destination', body: 'Type, tap or speak a place. The app plots a walking route and locks it to your phone.', tag: 'iOS · Android' },
+    { n: '03', title: 'Walk. Eyes up.', body: 'Pocket the phone. Your toes get the cues as you approach each turn — well before you reach it.', tag: 'haptics / on-foot' },
+    { n: '04', title: 'Arrive', body: 'A triple pulse across both shoes tells you you\'re there. No glancing. No re-routing.', tag: 'route complete' },
+  ];
+  return (
+    <section id="how" className="relative border-b hairline">
+      <div className="max-w-[1200px] mx-auto px-6 py-24">
+        <SectionHeader eyebrow="01 / Flow" title={<>Four steps. <span className="text-[var(--fg-mute)]">Then forget about it.</span></>} />
+        <div className="mt-14 grid md:grid-cols-2 lg:grid-cols-4 gap-px bg-[var(--line)] border bord rounded-2xl overflow-hidden">
+          {steps.map((s, i) => (
+            <div key={i} className="bg-[var(--ink)] p-7 relative group">
+              <div className="flex items-center justify-between mb-10">
+                <span className="mono text-[11px] uppercase tracking-[0.22em] text-[var(--cyan)]">{s.n}</span>
+                <span className="mono text-[10px] uppercase tracking-[0.18em] text-[var(--fg-mute)]">{s.tag}</span>
+              </div>
+              <h3 className="text-[22px] tracking-tight font-medium leading-tight">{s.title}</h3>
+              <p className="mt-3 text-[14.5px] leading-relaxed text-[var(--fg-dim)]">{s.body}</p>
+              <span className="absolute top-0 left-0 h-px w-0 bg-[var(--cyan)] group-hover:w-full transition-all duration-700"></span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ============================== SECTION HEADER ============================== */
+function SectionHeader({ eyebrow, title, kicker }) {
+  return (
+    <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+      <div className="max-w-[760px]">
+        <div className="mono text-[11px] uppercase tracking-[0.24em] text-[var(--cyan)] mb-4 flex items-center gap-2">
+          <Icon.Dot className="w-1.5 h-1.5" />
+          <span>{eyebrow}</span>
+        </div>
+        <h2 className="text-[clamp(34px,4.5vw,56px)] leading-[1] tracking-[-0.02em] font-light">{title}</h2>
+      </div>
+      {kicker && <div className="mono text-[12px] uppercase tracking-[0.18em] text-[var(--fg-mute)]">{kicker}</div>}
+    </div>
+  );
+}
+
+/* ============================== SIGNAL VIZ ============================== */
+function ShoePair({ active = {}, type }) {
+  // active: { lToe, rToe, lHeel, rHeel } bool
+  const Sole = ({ side }) => {
+    const isLeft = side === 'L';
+    const toeActive = isLeft ? active.lToe : active.rToe;
+    const heelActive = isLeft ? active.lHeel : active.rHeel;
+    return (
+      <div className="relative">
+        <svg viewBox="0 0 70 160" className="w-[54px] h-[124px]" style={{ transform: isLeft ? 'scaleX(-1)' : 'none' }}>
+          {/* sole outline */}
+          <path d="M30 6 C18 6 12 18 12 36 L10 90 C9 110 12 130 18 144 C24 156 38 156 46 150 C56 142 60 124 60 104 L58 40 C58 18 50 6 38 6 Z"
+                fill="oklch(0.20 0.014 230)" stroke="oklch(0.34 0.018 230)" strokeWidth="1.2"/>
+          {/* inner detail line */}
+          <path d="M22 30 C20 60 20 100 26 138" fill="none" stroke="oklch(0.28 0.016 230)" strokeWidth="0.8" strokeDasharray="2 3"/>
+        </svg>
+        {/* toe dot */}
+        <span className={`absolute top-[12%] ${isLeft ? 'right-[40%]' : 'left-[40%]'} w-2.5 h-2.5 rounded-full ${toeActive ? 'bg-[var(--cyan)]' : 'bg-[oklch(0.32_0.018_230)]'}`}
+              style={ toeActive ? { boxShadow: '0 0 14px var(--cyan)' } : {}}></span>
+        {toeActive && <span className={`absolute top-[12%] ${isLeft ? 'right-[40%]' : 'left-[40%]'} w-2.5 h-2.5 rounded-full bg-[var(--cyan)] anim-pulse-1`}></span>}
+        {/* heel dot */}
+        <span className={`absolute bottom-[14%] ${isLeft ? 'right-[42%]' : 'left-[42%]'} w-2.5 h-2.5 rounded-full ${heelActive ? 'bg-[var(--cyan)]' : 'bg-[oklch(0.32_0.018_230)]'}`}
+              style={ heelActive ? { boxShadow: '0 0 14px var(--cyan)' } : {}}></span>
+        {heelActive && <span className={`absolute bottom-[14%] ${isLeft ? 'right-[42%]' : 'left-[42%]'} w-2.5 h-2.5 rounded-full bg-[var(--cyan)] anim-buzz`}></span>}
+      </div>
+    );
+  };
+  return (
+    <div className="flex items-center justify-center gap-3">
+      <Sole side="L" />
+      <Sole side="R" />
+    </div>
+  );
+}
+
+function PulseTrack({ pattern }) {
+  // pattern: array of {w, gap}
+  return (
+    <div className="flex items-center gap-1.5 h-3">
+      {pattern.map((p, i) => (
+        <span key={i} className="bg-[var(--cyan)] rounded-sm" style={{ width: p.w, height: '10px', opacity: 0.95 }}></span>
+      ))}
+    </div>
+  );
+}
+
+function SignalsGrid() {
+  const signals = [
+    { code: 'L · 02', name: 'Turn left', desc: 'Double pulse at the left toe.', active: { lToe: true }, pattern: [{w:8},{w:8}], icon: <Icon.Left className="w-4 h-4"/> },
+    { code: 'R · 02', name: 'Turn right', desc: 'Double pulse at the right toe.', active: { rToe: true }, pattern: [{w:8},{w:8}], icon: <Icon.Right className="w-4 h-4"/> },
+    { code: 'F · 01', name: 'Straight on', desc: 'A single tap on both toes.', active: { lToe: true, rToe: true }, pattern: [{w:12}], icon: <Icon.Up className="w-4 h-4"/> },
+    { code: 'A · 03', name: 'You\'ve arrived', desc: 'Triple pulse across all four motors.', active: { lToe: true, rToe: true, lHeel: true, rHeel: true }, pattern: [{w:7},{w:7},{w:7}], icon: <Icon.Flag className="w-4 h-4"/> },
+    { code: 'W · ∞', name: 'Wrong way', desc: 'A long buzz at both heels.', active: { lHeel: true, rHeel: true }, pattern: [{w:42}], icon: <Icon.Back className="w-4 h-4"/> },
+  ];
+  return (
+    <section id="signals" className="relative border-b hairline">
+      <div className="absolute inset-0 dot-bg opacity-30 pointer-events-none"></div>
+      <div className="max-w-[1200px] mx-auto px-6 py-24 relative">
+        <SectionHeader
+          eyebrow="02 / Vocabulary"
+          title={<>Five signals. <span className="text-[var(--fg-mute)]">That's the whole language.</span></>}
+          kicker="// learned in 30 seconds"
+        />
+        <div className="mt-14 grid md:grid-cols-2 lg:grid-cols-3 gap-3">
+          {signals.map((s, i) => (
+            <div key={i} className={`relative rounded-2xl border bord bg-[var(--ink-2)] p-6 overflow-hidden ${i === 4 ? 'md:col-span-2 lg:col-span-1' : ''}`}>
+              <div className="flex items-center justify-between mb-6">
+                <span className="mono text-[10px] uppercase tracking-[0.22em] text-[var(--cyan)]">{s.code}</span>
+                <span className="inline-flex items-center justify-center w-7 h-7 rounded-md border hairline text-[var(--fg-dim)]">{s.icon}</span>
+              </div>
+              <div className="flex items-center justify-center my-2">
+                <ShoePair active={s.active} />
+              </div>
+              <div className="mt-6">
+                <h3 className="text-[19px] tracking-tight font-medium">{s.name}</h3>
+                <p className="text-[13.5px] text-[var(--fg-dim)] mt-1">{s.desc}</p>
+              </div>
+              <div className="mt-5 flex items-center gap-3">
+                <PulseTrack pattern={s.pattern} />
+                <span className="mono text-[10px] uppercase tracking-[0.18em] text-[var(--fg-mute)] ml-auto">
+                  {s.pattern.length === 1 && s.pattern[0].w > 20 ? 'long buzz' : `${s.pattern.length}× pulse`}
+                </span>
+              </div>
+            </div>
+          ))}
+          {/* legend card */}
+          <div className="relative rounded-2xl border hairline bg-[oklch(0.16_0.012_240/0.6)] p-6">
+            <span className="mono text-[10px] uppercase tracking-[0.22em] text-[var(--fg-mute)]">// legend</span>
+            <div className="mt-6 space-y-3 text-[13px] text-[var(--fg-dim)]">
+              <div className="flex items-center gap-3"><span className="w-2 h-2 rounded-full bg-[var(--cyan)]" style={{ boxShadow: '0 0 10px var(--cyan)' }}></span> Active motor</div>
+              <div className="flex items-center gap-3"><span className="w-2 h-2 rounded-full bg-[oklch(0.32_0.018_230)]"></span> Resting</div>
+              <div className="flex items-center gap-3"><span className="inline-block w-5 h-2 rounded-sm bg-[var(--cyan)]"></span> Pulse</div>
+              <div className="flex items-center gap-3"><span className="inline-block w-10 h-2 rounded-sm bg-[var(--cyan)]"></span> Long buzz</div>
+            </div>
+            <div className="mt-6 pt-5 border-t hairline mono text-[10px] uppercase tracking-[0.18em] text-[var(--fg-mute)] leading-relaxed">
+              4 motors per pair · 2 toe / 2 heel · XIAO ESP32-C3 driver
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ============================== WHO IT'S FOR ============================== */
+function WhoFor() {
+  const audiences = [
+    {
+      tag: 'A · Accessibility',
+      title: 'For people with low or no vision',
+      body: 'Walk anywhere with confidence. Directions are felt, not heard — your cane, dog, and ears stay free for the world around you.',
+      icon: <Icon.Eye className="w-5 h-5" />,
+    },
+    {
+      tag: 'B · Athletes',
+      title: 'For runners & cyclists',
+      body: 'Stop glancing at your watch mid-stride. Get turn cues through your feet and keep your pace, your breathing, and your eyes on the road.',
+      icon: <Icon.Run className="w-5 h-5" />,
+    },
+    {
+      tag: 'C · Everyday',
+      title: 'For kids, tourists & explorers',
+      body: 'No headphones in a new city. No phone in a small hand. Just a friendly tap when it\'s time to turn — and a happy buzz when you arrive.',
+      icon: <Icon.Kids className="w-5 h-5" />,
+    },
+  ];
+  return (
+    <section id="users" className="relative border-b hairline">
+      <div className="max-w-[1200px] mx-auto px-6 py-24">
+        <SectionHeader
+          eyebrow="03 / Audience"
+          title={<>Built for anyone <span className="text-[var(--fg-mute)]">who'd rather walk than stare.</span></>}
+        />
+        <div className="mt-14 grid md:grid-cols-3 gap-4">
+          {audiences.map((a, i) => (
+            <div key={i} className="group relative rounded-2xl border bord bg-[var(--ink-2)] overflow-hidden">
+              <div className="aspect-[4/3] relative placeholder-stripes border-b hairline overflow-hidden">
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <div className="w-14 h-14 rounded-full border bord bg-[var(--ink)] flex items-center justify-center text-[var(--cyan)]">
+                    {a.icon}
+                  </div>
+                </div>
+                <div className="absolute top-3 left-3 mono text-[10px] uppercase tracking-[0.2em] text-[var(--fg-mute)]">{a.tag}</div>
+                <div className="absolute bottom-3 right-3 mono text-[10px] uppercase tracking-[0.2em] text-[var(--fg-mute)]">img / 4:3</div>
+              </div>
+              <div className="p-6">
+                <h3 className="text-[20px] tracking-tight font-medium">{a.title}</h3>
+                <p className="mt-2 text-[14px] text-[var(--fg-dim)] leading-relaxed">{a.body}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ============================== FOUNDERS ============================== */
+function Founders() {
+  const team = [
+    { name: 'Tristan Gresen', role: 'Co-founder · Hardware & firmware', email: 'tristangresen@gmail.com', phone: '(727) 648-6904', initials: 'TG' },
+    { name: 'Hannah Dilkes', role: 'Co-founder · App & product', email: 'hannah.dilkes@outlook.com', phone: '727-244-9867', initials: 'HD' },
+  ];
+  return (
+    <section id="team" className="relative border-b hairline">
+      <div className="max-w-[1200px] mx-auto px-6 py-24">
+        <SectionHeader
+          eyebrow="04 / Team"
+          title={<>Two 15-year-olds <span className="text-[var(--fg-mute)]">building from a workbench.</span></>}
+          kicker="// est. 2025"
+        />
+        <div className="mt-14 grid md:grid-cols-[1fr_1fr] gap-4">
+          {team.map((m, i) => (
+            <div key={i} className="rounded-2xl border bord bg-[var(--ink-2)] p-7">
+              <div className="flex items-start gap-5">
+                <div className="relative w-16 h-16 rounded-xl border bord placeholder-stripes flex items-center justify-center shrink-0">
+                  <span className="mono text-[18px] tracking-wider text-white/85">{m.initials}</span>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 mono text-[10px] uppercase tracking-[0.22em] text-[var(--cyan)]">
+                    <Icon.Dot className="w-1.5 h-1.5"/> Co-founder
+                  </div>
+                  <h3 className="mt-1 text-[22px] tracking-tight font-medium">{m.name}</h3>
+                  <p className="text-[13.5px] text-[var(--fg-dim)]">{m.role}</p>
+                </div>
+              </div>
+              <div className="mt-6 pt-5 border-t hairline grid grid-cols-1 sm:grid-cols-2 gap-3 mono text-[12px]">
+                <a href={`mailto:${m.email}`} className="group flex items-center justify-between rounded-lg border hairline px-3 py-2.5 hover:border-[var(--cyan)] transition">
+                  <span className="text-[var(--fg-mute)] uppercase tracking-[0.18em] text-[10px]">email</span>
+                  <span className="text-white group-hover:text-[var(--cyan)] truncate ml-3">{m.email}</span>
+                </a>
+                {m.phone ? (
+                  <a href={`tel:${m.phone.replace(/\D/g,'')}`} className="group flex items-center justify-between rounded-lg border hairline px-3 py-2.5 hover:border-[var(--cyan)] transition">
+                    <span className="text-[var(--fg-mute)] uppercase tracking-[0.18em] text-[10px]">phone</span>
+                    <span className="text-white group-hover:text-[var(--cyan)]">{m.phone}</span>
+                  </a>
+                ) : (
+                  <div className="flex items-center justify-between rounded-lg border hairline px-3 py-2.5">
+                    <span className="text-[var(--fg-mute)] uppercase tracking-[0.18em] text-[10px]">phone</span>
+                    <span className="text-[var(--fg-mute)]">on request</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* small build stats strip */}
+        <div className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-px bg-[var(--line)] border bord rounded-2xl overflow-hidden">
+          {[
+            { k: '4', l: 'vibration motors per pair' },
+            { k: 'XIAO', l: 'ESP32-C3 microcontroller' },
+            { k: '$45–60', l: 'BOM per prototype pair' },
+            { k: 'iOS + Android', l: 'companion app shipping' },
+          ].map((s, i) => (
+            <div key={i} className="bg-[var(--ink)] p-6">
+              <div className="text-[28px] tracking-tight font-light">{s.k}</div>
+              <div className="mt-1 mono text-[10px] uppercase tracking-[0.18em] text-[var(--fg-mute)]">{s.l}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ============================== SIGNUP ============================== */
+/* ------------------------------------------------------------------
+   WAITLIST DELIVERY
+   ------------------------------------------------------------------
+   The form submits to whichever service is configured below.
+   Until a real backend exists, signups open the visitor's email client
+   pre-addressed to both founders — nothing is lost, nothing is fake.
+
+   When you're ready to collect them automatically, set
+   WAITLIST_ENDPOINT to a Formspree / Web3Forms / Getform URL.
+   Both services have a free tier and accept a plain POST with JSON.
+     • Formspree:   https://formspree.io  →  https://formspree.io/f/XXXXXXXX
+     • Web3Forms:   https://web3forms.com →  https://api.web3forms.com/submit
+     • Getform:     https://getform.io    →  https://getform.io/f/XXXXXXXX
+   ------------------------------------------------------------------ */
+const WAITLIST_ENDPOINT = 'https://formspree.io/f/mgoqovjj';
+const WAITLIST_TO       = ['tristangresen@gmail.com', 'hannah.dilkes@outlook.com'];
+
+async function sendWaitlistSignup({ email, role }) {
+  const payload = {
+    email,
+    use_case: role,
+    source: 'echostep landing',
+    submitted_at: new Date().toISOString(),
+  };
+  if (WAITLIST_ENDPOINT) {
+    const res = await fetch(WAITLIST_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error('submit failed');
+    return { via: 'endpoint' };
+  }
+  // Fallback: open the visitor's email client addressed to the founders
+  const subject = encodeURIComponent('EchoStep waitlist signup');
+  const body = encodeURIComponent(
+    `Hi Tristan and Hannah,\n\nI'd like to be on the EchoStep waitlist.\n\nEmail: ${email}\nI'd use these mostly for: ${role}\n\nThanks!`
+  );
+  window.location.href = `mailto:${WAITLIST_TO.join(',')}?subject=${subject}&body=${body}`;
+  return { via: 'mailto' };
+}
+
+function Signup() {
+  const [email, setEmail] = useState('');
+  const [submitted, setSubmitted] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [via, setVia] = useState(null);
+  const [role, setRole] = useState('any');
+
+  const onSubmit = async (e) => {
+    e.preventDefault();
+    if (!email.match(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)) return;
+    setSending(true);
+    try {
+      const result = await sendWaitlistSignup({ email, role });
+      setVia(result.via);
+      setSubmitted(true);
+    } catch (err) {
+      console.error(err);
+      alert('Could not submit — please email tristangresen@gmail.com directly.');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <section id="join" className="relative overflow-hidden">
+      <div className="absolute inset-0 grid-bg opacity-30 pointer-events-none"></div>
+      <div className="absolute -bottom-40 -left-40 w-[520px] h-[520px] rounded-full pointer-events-none"
+           style={{ background: 'radial-gradient(circle, oklch(0.84 0.16 215 / 0.16), transparent 60%)' }}></div>
+      <div className="max-w-[1200px] mx-auto px-6 py-28 relative">
+        <div className="grid lg:grid-cols-[1fr_1fr] gap-12 items-center">
+          <div>
+            <SectionHeader
+              eyebrow="05 / Join"
+              title={<>Be there <span className="text-[var(--fg-mute)]">when the first pair ships.</span></>}
+            />
+            <p className="mt-6 text-[16px] text-[var(--fg-dim)] max-w-[480px] leading-relaxed">
+              We're sending small batches first to people who actually want to test them. Drop your email and tell us which version of you wants the shoes.
+            </p>
+            <ul className="mt-8 space-y-3 text-[14px] text-[var(--fg-dim)]">
+              {['No spam, ever — just build updates','First crack at the beta cohort','Founder replies to every message'].map((t,i)=>(
+                <li key={i} className="flex items-center gap-3">
+                  <span className="inline-flex w-5 h-5 rounded-full border bord items-center justify-center text-[var(--cyan)]"><Icon.Check className="w-3 h-3"/></span>
+                  {t}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="relative">
+            <div className="absolute -inset-px rounded-2xl pointer-events-none"
+                 style={{ background: 'linear-gradient(135deg, oklch(0.84 0.16 215 / 0.5), transparent 60%)' }}></div>
+            <form onSubmit={onSubmit} className="relative rounded-2xl border bord bg-[var(--ink-2)] p-7 sm:p-9">
+              <div className="flex items-center justify-between mb-7">
+                <span className="mono text-[10px] uppercase tracking-[0.22em] text-[var(--cyan)] flex items-center gap-2">
+                  <Icon.Dot className="w-1.5 h-1.5"/> Waitlist — early access
+                </span>
+                <span className="mono text-[10px] uppercase tracking-[0.18em] text-[var(--fg-mute)]">form / v1</span>
+              </div>
+
+              {!submitted ? (
+                <>
+                  <label className="block mono text-[10px] uppercase tracking-[0.22em] text-[var(--fg-mute)] mb-2">Email</label>
+                  <input
+                    type="email"
+                    required
+                    placeholder="you@somewhere.com"
+                    value={email}
+                    onChange={(e)=>setEmail(e.target.value)}
+                    className="w-full bg-[var(--ink)] border bord rounded-xl px-4 py-3.5 text-[15px] text-white placeholder:text-[var(--fg-mute)] focus-ring transition"
+                  />
+                  <label className="block mono text-[10px] uppercase tracking-[0.22em] text-[var(--fg-mute)] mt-6 mb-2">I'd use these mostly for</label>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {[
+                      { id: 'any',  label: 'Anything'},
+                      { id: 'accessibility', label: 'Accessibility'},
+                      { id: 'sport', label: 'Running'},
+                      { id: 'travel', label: 'Travel'},
+                    ].map(opt => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={()=>setRole(opt.id)}
+                        className={`text-[13px] rounded-lg border px-3 py-2.5 transition ${role === opt.id ? 'border-[var(--cyan)] text-white bg-[oklch(0.84_0.16_215/0.08)]' : 'hairline text-[var(--fg-dim)] hover:text-white'}`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={sending}
+                    className="mt-7 w-full inline-flex items-center justify-center gap-2 bg-[var(--cyan)] text-[var(--ink)] rounded-xl px-5 py-3.5 text-[15px] font-medium hover:bg-[var(--cyan-bright)] transition disabled:opacity-60"
+                  >
+                    {sending ? 'Sending…' : 'Reserve a pair'}
+                    {!sending && <Icon.Arrow className="w-4 h-4" />}
+                  </button>
+                  <p className="mt-4 mono text-[10px] uppercase tracking-[0.18em] text-[var(--fg-mute)] text-center">
+                    Sent straight to the founders. No spam — ever.
+                  </p>
+                </>
+              ) : (
+                <div className="text-center py-6">
+                  <div className="inline-flex items-center justify-center w-14 h-14 rounded-full border bord text-[var(--cyan)] mb-5 glow-cyan">
+                    <Icon.Check className="w-6 h-6"/>
+                  </div>
+                  <h3 className="text-[22px] tracking-tight font-medium">{via === 'mailto' ? 'Check your email app.' : "You're on the list."}</h3>
+                  <p className="mt-2 text-[14px] text-[var(--fg-dim)]">
+                    {via === 'mailto'
+                      ? <>We opened a pre-filled email to <span className="text-white">Tristan</span> and <span className="text-white">Hannah</span>. Hit send and you're on the list.</>
+                      : <>We'll reach out from <span className="text-white">tristangresen@gmail.com</span> as soon as beta units are ready.</>}
+                  </p>
+                  <button onClick={()=>{setSubmitted(false); setEmail(''); setVia(null);}} className="mt-6 mono text-[11px] uppercase tracking-[0.2em] text-[var(--fg-mute)] hover:text-white">
+                    ← add another
+                  </button>
+                </div>
+              )}
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ============================== FOOTER ============================== */
+function Footer() {
+  return (
+    <footer className="border-t hairline">
+      <div className="max-w-[1200px] mx-auto px-6 py-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+        <div className="flex items-center gap-3">
+          <span className="relative inline-flex w-7 h-7 items-center justify-center rounded-md border bord">
+            <span className="absolute inset-1 rounded-sm bg-cyan opacity-90"></span>
+            <span className="absolute inset-2 rounded-[2px] bg-[var(--ink)]"></span>
+          </span>
+          <div>
+            <div className="text-[15px] tracking-tight">echostep</div>
+            <div className="mono text-[10px] uppercase tracking-[0.18em] text-[var(--fg-mute)]">feel the way · 2026</div>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-5 mono text-[11px] uppercase tracking-[0.18em] text-[var(--fg-mute)]">
+          <a className="hover:text-white" href="mailto:tristangresen@gmail.com">tristan ↗</a>
+          <a className="hover:text-white" href="mailto:hannah.dilkes@outlook.com">hannah ↗</a>
+          <span>·</span>
+          <span>made by hand</span>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+/* ============================== APP ============================== */
+function App() {
+  return (
+    <div className="min-h-screen">
+      <TopBar />
+      <main>
+        <Hero />
+        <HowItWorks />
+        <SignalsGrid />
+        <WhoFor />
+        <Founders />
+        <Signup />
+      </main>
+      <Footer />
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
